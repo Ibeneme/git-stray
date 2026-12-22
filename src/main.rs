@@ -18,6 +18,7 @@ OPTIONS:
     -d, --depth <N>   How many folders deep to look [default: 6]
     -a, --all         Also list repositories with nothing at risk
     -p, --paths       Print only the paths of repositories with stray work
+    -s, --skip <NAME> Skip folders with this name, and can be repeated
     -h, --help        Show this help
     -V, --version     Show the version
 
@@ -83,6 +84,7 @@ fn main() -> ExitCode {
 
 fn run() -> Result<bool, String> {
     let (mut folder, mut depth, mut all, mut paths) = (None, 6usize, false, false);
+    let mut skip: Vec<String> = SKIPPED.iter().map(|name| name.to_string()).collect();
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         match &*arg.to_string_lossy() {
@@ -95,6 +97,10 @@ fn run() -> Result<bool, String> {
             }
             "-a" | "--all" => all = true,
             "-p" | "--paths" => paths = true,
+            "-s" | "--skip" => {
+                let name = args.next().ok_or("--skip needs a folder name")?;
+                skip.push(name.to_string_lossy().trim_end_matches('/').to_string());
+            }
             "-h" | "--help" => return print(HELP).map(|()| true),
             "-V" | "--version" => {
                 return print(concat!("git-stray ", env!("CARGO_PKG_VERSION"), "\n")).map(|()| true)
@@ -111,7 +117,7 @@ fn run() -> Result<bool, String> {
     Command::new("git").arg("--version").output().map_err(|error| format!("could not run git: {error}"))?;
 
     let mut repos = Vec::new();
-    find(&folder, depth, &mut repos);
+    find(&folder, depth, &skip, &mut repos);
     repos.sort();
     let results = inspect_all(&repos);
 
@@ -154,7 +160,7 @@ fn count(number: usize, noun: &str) -> String {
     format!("{number} {noun}{}", if number == 1 { "" } else { "s" })
 }
 
-fn find(folder: &Path, depth: usize, repos: &mut Vec<PathBuf>) {
+fn find(folder: &Path, depth: usize, skip: &[String], repos: &mut Vec<PathBuf>) {
     // `.git` is a file in submodules and extra worktrees.
     if folder.join(".git").exists() {
         repos.push(folder.to_path_buf());
@@ -168,8 +174,8 @@ fn find(folder: &Path, depth: usize, repos: &mut Vec<PathBuf>) {
         let name = name.to_string_lossy();
         // `file_type` does not follow links, so loops are impossible.
         let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if is_folder && !name.starts_with('.') && !SKIPPED.contains(&&*name) {
-            find(&entry.path(), depth - 1, repos);
+        if is_folder && !name.starts_with('.') && !skip.iter().any(|skipped| *skipped == name) {
+            find(&entry.path(), depth - 1, skip, repos);
         }
     }
 }
