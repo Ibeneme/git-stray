@@ -1,0 +1,18 @@
+[package]
+name = "git-stray"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Finds uncommitted, unpushed and stashed work across every git repository in a folder."
+license = "MIT"
+authors = ["Ibeneme Ikenna"]
+repository = "https://github.com/Ibeneme/git-stray"
+readme = "README.md"
+keywords = ["git", "backup", "status", "cli", "repositories"]
+categories = ["command-line-utilities", "development-tools"]
+
+[dependencies]
+
+[profile.release]
+strip = true
+lto = true
