@@ -36,6 +36,7 @@ git stray                     # look in the current folder
 git stray ~/projects          # look somewhere else
 git stray --all               # also list repositories that are safe
 git stray --paths             # only paths, for scripts
+git stray --skip archive        # leave out folders with this name
 git stray --depth 3           # do not look as deep
 ```
 

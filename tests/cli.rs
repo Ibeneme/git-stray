@@ -110,3 +110,14 @@ fn depth_limits_the_search_and_bad_input_fails() {
     assert_eq!(folder.run(&["--depth", "x"]).0, 2);
     assert_eq!(folder.run(&["missing"]).0, 2);
 }
+
+#[test]
+fn folders_can_be_skipped() {
+    let folder = Folder::new();
+    fs::write(folder.pushed_repo("archive/old").join("new.txt"), "new").unwrap();
+    assert_eq!(folder.run(&[]).0, 1);
+    assert_eq!(
+        folder.run(&["--skip", "archive"]),
+        (0, "0 repositories checked, 0 with work only on this computer.\n".into())
+    );
+}
