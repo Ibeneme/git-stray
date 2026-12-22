@@ -34,13 +34,19 @@ struct Stray {
     unpushed: usize,
     stashes: usize,
     no_remote: bool,
+    /// A merge or rebase that was started and never finished.
+    unfinished: Option<&'static str>,
     error: Option<String>,
 }
 
 impl Stray {
     fn is_clean(&self) -> bool {
         // An empty repository without a remote has nothing to lose.
-        self.uncommitted == 0 && self.unpushed == 0 && self.stashes == 0 && self.error.is_none()
+        self.uncommitted == 0
+            && self.unpushed == 0
+            && self.stashes == 0
+            && self.unfinished.is_none()
+            && self.error.is_none()
     }
 
     fn describe(&self) -> String {
@@ -60,6 +66,9 @@ impl Stray {
             } else {
                 format!("{} stashes", self.stashes)
             });
+        }
+        if let Some(name) = self.unfinished {
+            parts.push(format!("unfinished {name}"));
         }
         if self.no_remote {
             parts.push("no remote".into());
@@ -202,6 +211,17 @@ fn inspect_all(repos: &[PathBuf]) -> Vec<Stray> {
 }
 
 fn inspect(repo: &Path) -> Result<Stray, String> {
+    let folder = PathBuf::from(git(repo, &["rev-parse", "--absolute-git-dir"])?.trim_end_matches('\n'));
+    let unfinished = [
+        ("rebase-merge", "rebase"),
+        ("rebase-apply", "rebase"),
+        ("MERGE_HEAD", "merge"),
+        ("CHERRY_PICK_HEAD", "cherry-pick"),
+        ("REVERT_HEAD", "revert"),
+    ]
+    .iter()
+    .find(|(file, _)| folder.join(file).exists())
+    .map(|(_, name)| *name);
     let status = git(repo, &["status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal"])?;
     // Counts commits on any local branch, or a detached HEAD, that no remote has.
     let has_commits = git(repo, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_ok();
@@ -216,6 +236,7 @@ fn inspect(repo: &Path) -> Result<Stray, String> {
         unpushed,
         stashes: git(repo, &["stash", "list"])?.lines().count(),
         no_remote: git(repo, &["remote"])?.trim().is_empty(),
+        unfinished,
         error: None,
     })
 }

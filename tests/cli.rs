@@ -121,3 +121,14 @@ fn folders_can_be_skipped() {
         (0, "0 repositories checked, 0 with work only on this computer.\n".into())
     );
 }
+
+#[test]
+fn an_unfinished_merge_is_reported() {
+    let folder = Folder::new();
+    let repo = folder.pushed_repo("app");
+    git(&repo, &["switch", "--quiet", "--create", "side"]);
+    git(&repo, &["commit", "--quiet", "--allow-empty", "-m", "Side"]);
+    git(&repo, &["switch", "--quiet", "main"]);
+    git(&repo, &["merge", "--quiet", "--no-ff", "--no-commit", "side"]);
+    assert!(folder.run(&[]).1.contains("unfinished merge"));
+}
